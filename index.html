@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ながノビ たんけん隊</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 子供向け丸ゴシック -->
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #f0fdf4;
+            touch-action: manipulation; /* ダブルタップズーム防止 */
+            overflow-x: hidden;
+        }
+        
+        /* カスタムアニメーション */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        .animate-float-delay {
+            animation: float 3s ease-in-out infinite 1.5s;
+        }
+        
+        .stamp-active {
+            transform: scale(1.1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* 画面切り替え時のフェードアニメーション */
+        .fade-out {
+            opacity: 0;
+            transition: opacity 0.5s ease-out;
+            pointer-events: none;
+        }
+        .fade-in {
+            opacity: 1;
+            transition: opacity 0.5s ease-in;
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen relative">
+
+    <!-- ==============================
+         1. ランディングページ (LP)
+         ============================== -->
+    <div id="lp-screen" class="fixed inset-0 z-50 bg-gradient-to-b from-green-300 to-yellow-100 flex flex-col items-center justify-center p-6 text-center transition-all duration-500">
+        
+        <!-- 背景装飾 -->
+        <div class="absolute top-10 left-10 text-6xl opacity-20 animate-float">🍎</div>
+        <div class="absolute bottom-20 right-10 text-6xl opacity-20 animate-float-delay">🏔️</div>
+        <div class="absolute top-1/3 right-5 text-4xl opacity-20 animate-float">🐒</div>
+        <div class="absolute bottom-1/3 left-5 text-4xl opacity-20 animate-float-delay">♨️</div>
+
+        <!-- タイトルエリア -->
+        <div class="mb-8 relative">
+            <div class="bg-white p-6 rounded-full shadow-xl border-4 border-yellow-400 animate-float">
+                <span class="text-6xl">🍏</span>
+            </div>
+        </div>
+
+        <h1 class="text-4xl font-black text-green-700 mb-2 tracking-wider drop-shadow-sm">
+            ナガノビ<br>
+            <span class="text-orange-500 text-5xl">たんけん隊</span>
+        </h1>
+        
+        <p class="text-green-800 font-bold mb-8 text-lg bg-white/50 px-4 py-2 rounded-xl">
+            館内にかくされた<br>
+            謎をといて バッジをゲットせよ！
+        </p>
+
+        <!-- スタートボタン -->
+        <button onclick="startGame()" class="group relative w-full max-w-xs">
+            <div class="absolute -inset-1 bg-yellow-400 rounded-2xl blur opacity-75 group-hover:opacity-100 transition duration-200"></div>
+            <div class="relative bg-orange-500 hover:bg-orange-600 text-white font-black text-2xl py-5 rounded-2xl shadow-lg transform group-hover:scale-[1.02] transition-all flex items-center justify-center gap-3">
+                <span>しゅっぱつ！</span>
+                <span class="text-3xl group-hover:translate-x-1 transition-transform">🚀</span>
+            </div>
+        </button>
+
+        <p class="mt-8 text-sm text-green-700 font-bold opacity-70">
+            おとなの方へ: 館内のNFCタグにタッチして遊んでね
+        </p>
+    </div>
+
+
+    <!-- ==============================
+         2. メインアプリ画面 (初期はhidden)
+         ============================== -->
+    <div id="main-screen" class="hidden min-h-screen flex flex-col items-center w-full">
+        
+        <!-- ヘッダー -->
+        <header class="w-full max-w-md bg-green-500 text-white p-4 shadow-lg rounded-b-3xl z-10 sticky top-0">
+            <div class="flex items-center justify-between">
+                <h1 class="text-xl font-bold flex items-center gap-2">
+                    <span>🍏</span> ナガノビ たんけん
+                </h1>
+                <div class="bg-white text-green-600 px-4 py-1 rounded-full text-sm font-bold shadow-sm">
+                    あと <span id="stamp-remain">4</span> コ
+                </div>
+            </div>
+        </header>
+
+        <!-- メインコンテンツ -->
+        <main class="w-full max-w-md p-4 flex-1 pb-24">
+            
+            <!-- スタンプカードエリア -->
+            <div class="bg-white rounded-3xl p-6 shadow-xl mb-6 border-4 border-yellow-400 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-5 bg-stripes-yellow-orange"></div>
+                <h2 class="text-center text-lg font-bold mb-4 text-orange-500 bg-yellow-50 inline-block px-4 py-1 rounded-full mx-auto block">
+                    スタンプカード
+                </h2>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- スタンプ1 -->
+                    <div id="stamp-1" class="aspect-square rounded-2xl bg-gray-100 border-4 border-dashed border-gray-300 flex items-center justify-center relative transition-all">
+                        <span class="text-gray-300 font-bold text-3xl">1</span>
+                        <img src="https://api.iconify.design/emojione:red-apple.svg" class="hidden w-16 h-16 drop-shadow-md stamp-img animate-bounce-in" alt="りんご">
+                    </div>
+                    <!-- スタンプ2 -->
+                    <div id="stamp-2" class="aspect-square rounded-2xl bg-gray-100 border-4 border-dashed border-gray-300 flex items-center justify-center relative transition-all">
+                        <span class="text-gray-300 font-bold text-3xl">2</span>
+                        <img src="https://api.iconify.design/emojione:monkey-face.svg" class="hidden w-16 h-16 drop-shadow-md stamp-img animate-bounce-in" alt="さる">
+                    </div>
+                    <!-- スタンプ3 -->
+                    <div id="stamp-3" class="aspect-square rounded-2xl bg-gray-100 border-4 border-dashed border-gray-300 flex items-center justify-center relative transition-all">
+                        <span class="text-gray-300 font-bold text-3xl">3</span>
+                        <img src="https://api.iconify.design/emojione:mount-fuji.svg" class="hidden w-16 h-16 drop-shadow-md stamp-img animate-bounce-in" alt="やま">
+                    </div>
+                    <!-- スタンプ4 -->
+                    <div id="stamp-4" class="aspect-square rounded-2xl bg-gray-100 border-4 border-dashed border-gray-300 flex items-center justify-center relative transition-all">
+                        <span class="text-gray-300 font-bold text-3xl">4</span>
+                        <img src="https://api.iconify.design/emojione:sparkles.svg" class="hidden w-16 h-16 drop-shadow-md stamp-img animate-bounce-in" alt="キラキラ">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 案内メッセージ -->
+            <div id="guide-message" class="bg-blue-50 rounded-2xl p-4 text-center border-2 border-blue-200 shadow-sm">
+                <p class="text-blue-800 font-bold mb-1 text-lg">📢 みんなへ</p>
+                <p class="text-sm text-blue-600 leading-relaxed">
+                    ナガノビの かべや つくえにある<br>
+                    <span class="font-bold text-red-500 bg-red-100 px-1 rounded">「NFCマーク」</span>に スマホを<br>
+                    タッチして クイズに こたえよう！
+                </p>
+            </div>
+
+            <!-- コンプリート時の表示エリア（最初は隠す） -->
+            <div id="complete-area" class="hidden text-center mt-6">
+                <div class="bg-yellow-100 border-4 border-yellow-400 p-6 rounded-3xl shadow-lg animate-float">
+                    <h3 class="text-2xl font-black text-yellow-600 mb-2">🎉 おめでとう！</h3>
+                    <p class="text-gray-700 font-bold mb-4">すべてのスタンプをあつめたね！<br>うけつけで バッジをもらおう！</p>
+                    <div class="w-32 h-32 mx-auto bg-gradient-to-tr from-yellow-300 to-yellow-500 rounded-full flex items-center justify-center shadow-inner border-4 border-white relative">
+                        <span class="text-6xl">👑</span>
+                        <div class="absolute -top-2 -right-2 text-3xl">✨</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- デバッグ/シミュレーション用 -->
+            <div class="mt-12 p-4 border-2 border-dashed border-gray-300 rounded-xl bg-gray-50 opacity-60 hover:opacity-100 transition-opacity">
+                <h4 class="text-xs text-center font-bold text-gray-400 mb-2">開発用シミュレーター (NFCタッチ再現)</h4>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="handleTagDetected(1)" class="bg-white border border-gray-300 text-xs py-2 rounded shadow-sm">① エントランス</button>
+                    <button onclick="handleTagDetected(2)" class="bg-white border border-gray-300 text-xs py-2 rounded shadow-sm">② 図書館</button>
+                    <button onclick="handleTagDetected(3)" class="bg-white border border-gray-300 text-xs py-2 rounded shadow-sm">③ カフェ</button>
+                    <button onclick="handleTagDetected(4)" class="bg-white border border-gray-300 text-xs py-2 rounded shadow-sm">④ 屋上庭園</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==============================
+         3. モーダル類
+         ============================== -->
+
+    <!-- クイズモーダル -->
+    <div id="quiz-modal" class="fixed inset-0 bg-black bg-opacity-60 z-[60] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden animate-float">
+            <!-- モーダルヘッダー -->
+            <div class="bg-green-500 p-4 text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-full bg-white opacity-10" style="background-image: radial-gradient(circle, #fff 2px, transparent 2.5px); background-size: 10px 10px;"></div>
+                <h3 class="text-white font-black text-2xl tracking-widest relative z-10">なぞなぞ</h3>
+            </div>
+            
+            <div class="p-6 bg-white">
+                <div class="bg-green-50 p-4 rounded-xl mb-6 border-2 border-green-100">
+                    <p id="quiz-question" class="text-lg font-bold text-center text-gray-700 leading-relaxed">
+                        ここに問題が表示されます
+                    </p>
+                </div>
+
+                <!-- 入力フォームエリア -->
+                <div class="space-y-4">
+                    <input type="text" id="quiz-input" placeholder="こたえを ここにかく" 
+                           class="w-full p-4 text-center bg-gray-100 rounded-2xl border-b-4 border-gray-300 text-xl font-bold focus:outline-none focus:border-green-400 focus:bg-white transition-all placeholder-gray-400">
+                    
+                    <p class="text-xs text-center text-gray-400">※ひらがな で こたえてね</p>
+
+                    <button onclick="checkAnswer()" 
+                            class="w-full bg-green-500 hover:bg-green-600 text-white font-black py-4 rounded-2xl shadow-lg border-b-4 border-green-700 active:border-b-0 active:translate-y-1 transition-all text-xl">
+                        けってい！
+                    </button>
+                    
+                    <button onclick="closeModal()" class="w-full mt-2 text-gray-400 text-sm font-bold py-2">
+                        とじる
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 結果モーダル（正解/不正解） -->
+    <div id="result-modal" class="fixed inset-0 z-[70] hidden flex items-center justify-center pointer-events-none">
+        <div id="result-content" class="bg-white rounded-3xl p-8 shadow-2xl transform scale-0 transition-transform duration-300 pointer-events-auto text-center max-w-xs w-full border-4 border-gray-200">
+            <div id="result-icon" class="text-7xl mb-4 animate-bounce">⭕️</div>
+            <h3 id="result-title" class="text-3xl font-black mb-2 text-gray-800">せいかい！</h3>
+            <p id="result-msg" class="text-gray-600 font-bold mb-6">すごい！スタンプゲット！</p>
+            <button onclick="closeResult()" class="bg-yellow-400 text-white font-black text-xl py-3 px-10 rounded-full shadow-lg border-b-4 border-yellow-600 active:border-b-0 active:translate-y-1 hover:bg-yellow-500 transition-all">
+                やったー！
+            </button>
+        </div>
+    </div>
+
+    <!-- LIFF SDK -->
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+    <script>
+        // --- アプリケーションデータ ---
+        const quizData = {
+            1: {
+                question: "長野県で ゆうめいな 赤くて 丸い くだものは なーんだ？",
+                answer: ["りんご", "リンゴ", "林檎", "アップル"],
+                placeName: "エントランス",
+                hint: "「り」から はじまるよ！"
+            },
+            2: {
+                question: "長野の おそばは 何で できているかな？",
+                answer: ["そば", "ソバ", "そばのみ", "そば粉", "蕎麦"],
+                placeName: "図書館",
+                hint: "名前に こたえが 入っているかも？"
+            },
+            3: {
+                question: "じごくだに温泉で お風呂に入る 動物は だーれだ？",
+                answer: ["さる", "サル", "猿", "ニホンザル", "おさるさん"],
+                placeName: "カフェ",
+                hint: "ウッキー！"
+            },
+            4: {
+                question: "この建物の名前に ついている 県の名前は？",
+                answer: ["ながの", "ナガノ", "長野", "長野県"],
+                placeName: "屋上",
+                hint: "〇〇〇ビ"
+            }
+        };
+
+        // --- 状態管理 ---
+        let currentStampId = null;
+        let collectedStamps = new Set();
+        const TOTAL_STAMPS = 4;
+
+        // --- DOM要素 ---
+        const lpScreen = document.getElementById('lp-screen');
+        const mainScreen = document.getElementById('main-screen');
+        
+        const quizModal = document.getElementById('quiz-modal');
+        const quizQuestion = document.getElementById('quiz-question');
+        const quizInput = document.getElementById('quiz-input');
+        
+        const resultModal = document.getElementById('result-modal');
+        const resultContent = document.getElementById('result-content');
+        const resultIcon = document.getElementById('result-icon');
+        const resultTitle = document.getElementById('result-title');
+        const resultMsg = document.getElementById('result-msg');
+
+        // --- LP制御 ---
+        function startGame() {
+            lpScreen.classList.add('fade-out');
+            setTimeout(() => {
+                lpScreen.style.display = 'none';
+                mainScreen.classList.remove('hidden');
+                mainScreen.classList.add('fade-in');
+            }, 500);
+        }
+
+        // --- NFC検知時の処理 ---
+        function handleTagDetected(id) {
+            // もしLPが表示されていたら、即座にメイン画面へ切り替える
+            if (lpScreen.style.display !== 'none') {
+                lpScreen.style.display = 'none';
+                mainScreen.classList.remove('hidden');
+            }
+
+            if (collectedStamps.has(id)) {
+                showResult(true, "クリアずみ！", "もう スタンプはあるよ！", "👍", "blue-400", "blue-600");
+                return;
+            }
+
+            const data = quizData[id];
+            if (!data) return;
+
+            currentStampId = id;
+            
+            // クイズ表示
+            quizQuestion.innerText = data.question;
+            quizInput.value = ""; 
+            
+            // モーダル表示
+            quizModal.classList.remove('hidden');
+        }
+
+        // --- クイズ回答チェック ---
+        function checkAnswer() {
+            const userInput = quizInput.value.trim();
+            if (!userInput) return; 
+
+            const data = quizData[currentStampId];
+            
+            // 正解判定
+            if (data.answer.includes(userInput)) {
+                closeModal();
+                addStamp(currentStampId);
+                showResult(true, "せいかい！", "スタンプを おしたよ！", "⭕️", "green-400", "green-600");
+                triggerConfetti();
+            } else {
+                showResult(false, "ざんねん...", `ヒント: ${data.hint}`, "❌", "red-400", "red-600");
+            }
+        }
+
+        // --- スタンプ追加 ---
+        function addStamp(id) {
+            collectedStamps.add(id);
+            
+            // UI更新
+            const stampEl = document.getElementById(`stamp-${id}`);
+            const numSpan = stampEl.querySelector('span');
+            const img = stampEl.querySelector('img');
+            
+            stampEl.classList.remove('bg-gray-100', 'border-gray-300', 'border-dashed');
+            stampEl.classList.add('bg-white', 'border-yellow-400', 'border-solid', 'stamp-active');
+            
+            numSpan.classList.add('hidden');
+            img.classList.remove('hidden');
+
+            // 残り個数更新
+            const remain = TOTAL_STAMPS - collectedStamps.size;
+            document.getElementById('stamp-remain').innerText = remain;
+
+            // コンプリートチェック
+            if (collectedStamps.size === TOTAL_STAMPS) {
+                setTimeout(() => {
+                    document.getElementById('guide-message').classList.add('hidden');
+                    document.getElementById('complete-area').classList.remove('hidden');
+                    triggerMassiveConfetti();
+                }, 1500);
+            }
+        }
+
+        // --- UI制御 ---
+        function closeModal() {
+            quizModal.classList.add('hidden');
+        }
+
+        function showResult(isSuccess, title, msg, icon, colorClass, btnColorClass) {
+            resultModal.classList.remove('hidden');
+            setTimeout(() => {
+                resultContent.style.transform = "scale(1)";
+            }, 10);
+
+            resultTitle.innerText = title;
+            resultMsg.innerText = msg;
+            resultIcon.innerText = icon;
+            
+            resultContent.className = `bg-white rounded-3xl p-8 shadow-2xl transform scale-0 transition-transform duration-300 pointer-events-auto text-center max-w-xs w-full border-4 border-${colorClass}`;
+            
+            // ボタン色も動的に変えるとより良いが、今回は黄色固定で違和感ないのでそのまま
+        }
+
+        function closeResult() {
+            resultContent.style.transform = "scale(0)";
+            setTimeout(() => {
+                resultModal.classList.add('hidden');
+            }, 300);
+        }
+
+        // --- エフェクト ---
+        function triggerConfetti() {
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+
+        function triggerMassiveConfetti() {
+            const end = Date.now() + 3000;
+            const colors = ['#bb0000', '#ffffff', '#ffd700'];
+
+            (function frame() {
+                confetti({
+                    particleCount: 5,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: colors
+                });
+                confetti({
+                    particleCount: 5,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: colors
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+
+        // --- 初期化 ---
+        window.onload = function() {
+            // URLパラメータチェック (?location=1 など)
+            // NFCタグから起動された場合、LPをスキップして即メイン画面へ
+            const urlParams = new URLSearchParams(window.location.search);
+            const locationId = urlParams.get('location');
+            
+            if (locationId) {
+                // LPを表示せずにメインへ
+                lpScreen.style.display = 'none';
+                mainScreen.classList.remove('hidden');
+                
+                const id = parseInt(locationId);
+                setTimeout(() => {
+                    handleTagDetected(id);
+                }, 500);
+            }
+
+            // LIFF 初期化
+            liff.init({ liffId: "LIFF_ID_PLACEHOLDER" })
+                .then(() => {
+                    console.log("LIFF initialized");
+                })
+                .catch((err) => {
+                    console.error("LIFF initialization failed", err);
+                });
+        };
+    </script>
+</body>
+</html>
